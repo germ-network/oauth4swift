@@ -1,13 +1,13 @@
 {
-  "originHash" : "4beeb7330b9ee7ebf2ba1a3aee3d95138a75b46dfd3268ea4a8cf622ae9600a9",
+  "originHash" : "30c41c62439da8a1be09abb4e93a0cd889441fd54c36d90f699e506ba8fe670e",
   "pins" : [
     {
       "identity" : "germconvenience",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/germ-network/GermConvenience.git",
       "state" : {
-        "revision" : "6f9f44970d38889a02e8c3b2e51d0261c67237e2",
-        "version" : "0.15.0"
+        "revision" : "c403d9aaeb0a95c41f72db58e7375c8d13627873",
+        "version" : "0.16.0"
       }
     },
     {

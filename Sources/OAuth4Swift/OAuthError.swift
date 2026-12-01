@@ -38,7 +38,7 @@ extension OAuth {
 			case .missingScheme: "Missing scheme"
 			case .missingHost: "Missing host"
 			case .invalidResourceIdentifier:
-				"Resource or issuer identifier must not contain userinfo, a query, a fragment, or a \".\" / \"..\" / empty path segment"
+				"Resource or issuer identifier must not contain userinfo or a fragment, and an issuer must not contain a query"
 			case .missingIssuer:
 				"Missing iss parameter when authorization server supports issuer identification"
 			case .insecureScheme: "Insecure scheme"
@@ -48,10 +48,10 @@ extension OAuth {
 			case .invalidRequest: "Invalid request"
 			case .invalidResponse: "Invalid response"
 			case .stateTokenMismatch(
-				let expected,
-				let got
+				let got,
+				let expected
 			): "State token did not match, expected \(expected), got \(got)"
-			case .issuingServerMismatch(let expected, let got):
+			case .issuingServerMismatch(let got, let expected):
 				"Issuing server did not match, expected \(expected), got \(got)"
 			case .discoveredIssuerMismatch(let actual, let expected):
 				"Discovered issuer did not match the requested identifier, expected \(expected), got \(actual)"
