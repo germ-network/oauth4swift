@@ -210,13 +210,13 @@ extension OAuth {
 		)
 	}
 
-	/// Validates a `discoveryRequest` response: a successful status, and an
+	/// Validates a `discoveryRequest` response: status 200, and an
 	/// `issuer` identical to `expectedIssuer` (RFC 8414 §3.3, OIDC Discovery §4.3).
 	public static func processDiscoveryResponse(
 		expectedIssuer: URL,
 		response: HTTPDataResponse
 	) throws -> AuthServerMetadata {
-		let metadata: AuthServerMetadata = try response.expectSuccess().decode()
+		let metadata: AuthServerMetadata = try response.expect(statusCode: 200).decode()
 		guard metadata.issuer == expectedIssuer.absoluteString else {
 			throw Errors.discoveredIssuerMismatch(
 				actual: metadata.issuer,
@@ -238,13 +238,14 @@ extension OAuth {
 		)
 	}
 
-	/// Validates a `resourceDiscoveryRequest` response: a successful status, and a
+	/// Validates a `resourceDiscoveryRequest` response: status 200, and a
 	/// `resource` identical to `expectedResource` (RFC 9728 §3.3).
 	public static func processResourceDiscoveryResponse(
 		expectedResource: URL,
 		response: HTTPDataResponse
 	) throws -> ProtectedResourceMetadata {
-		let metadata: ProtectedResourceMetadata = try response.expectSuccess().decode()
+		let metadata: ProtectedResourceMetadata = try response.expect(statusCode: 200)
+			.decode()
 		guard metadata.resource == expectedResource.absoluteString else {
 			throw Errors.discoveredResourceMismatch(
 				actual: metadata.resource,
@@ -289,6 +290,12 @@ extension OAuth {
 		url: URL,
 		fetcher: HTTPFetcher
 	) async throws -> HTTPDataResponse {
-		try await fetcher.data(for: BundledHTTPRequest(method: .get, url: url))
+		try await fetcher.data(
+			for: BundledHTTPRequest(
+				method: .get,
+				url: url,
+				headerFields: [.accept: HTTPContentType.json.rawValue]
+			)
+		)
 	}
 }

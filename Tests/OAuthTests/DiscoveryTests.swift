@@ -159,6 +159,212 @@ struct DiscoveryTests {
 		#expect(await mock.requests(for: expected).count == 1)
 	}
 
+	@Test(
+		"processDiscoveryResponse rejects a non-200 success status",
+		arguments: [201, 202, 203, 204, 206]
+	)
+	func authorizationServerMetadataRequires200(status: Int) throws {
+		let issuer = try #require(URL(string: "https://as.example.com/tenant1"))
+		let body = Data(Self.authServerBody(issuer: issuer.absoluteString).utf8)
+		let response = HTTPDataResponse.status(.init(code: status), data: body)
+
+		do {
+			_ = try OAuth.processDiscoveryResponse(
+				expectedIssuer: issuer, response: response)
+			Issue.record("expected a throw")
+		} catch HTTPResponseError.unsuccessful(let code, let data) {
+			#expect(code == status)
+			#expect(data == body)
+		}
+	}
+
+	@Test(
+		"processResourceDiscoveryResponse rejects a non-200 success status",
+		arguments: [201, 202, 203, 204, 206]
+	)
+	func protectedResourceMetadataRequires200(status: Int) throws {
+		let resource = try #require(URL(string: "https://rs.example.com/tenant1"))
+		let body = Data(#"{"resource":"https://rs.example.com/tenant1"}"#.utf8)
+		let response = HTTPDataResponse.status(.init(code: status), data: body)
+
+		do {
+			_ = try OAuth.processResourceDiscoveryResponse(
+				expectedResource: resource, response: response)
+			Issue.record("expected a throw")
+		} catch HTTPResponseError.unsuccessful(let code, let data) {
+			#expect(code == status)
+			#expect(data == body)
+		}
+	}
+
+	@Test("discoveryRequest asks for application/json")
+	func authorizationServerMetadataAcceptsJSON() async throws {
+		let issuer = try #require(URL(string: "https://as.example.com/tenant1"))
+		let expected = try #require(
+			URL(
+				string:
+					"https://as.example.com/.well-known/oauth-authorization-server/tenant1"
+			)
+		)
+		let mock = await MockHTTPFetcher()
+			.on(expected, method: .get)
+			.enqueue(.success(.ok(Self.authServerBody(issuer: issuer.absoluteString))))
+
+		_ = try await OAuth.discoveryRequest(issuer: issuer, fetcher: mock)
+
+		let request = try await mock.firstRequest(for: expected)
+		#expect(request.request.headerFields[.accept] == "application/json")
+	}
+
+	@Test("resourceDiscoveryRequest asks for application/json")
+	func protectedResourceMetadataAcceptsJSON() async throws {
+		let resource = try #require(URL(string: "https://rs.example.com/tenant1"))
+		let expected = try #require(
+			URL(
+				string:
+					"https://rs.example.com/.well-known/oauth-protected-resource/tenant1"
+			)
+		)
+		let mock = await MockHTTPFetcher()
+			.on(expected, method: .get)
+			.enqueue(.success(.ok(#"{"resource":"https://rs.example.com/tenant1"}"#)))
+
+		_ = try await OAuth.resourceDiscoveryRequest(resource: resource, fetcher: mock)
+
+		let request = try await mock.firstRequest(for: expected)
+		#expect(request.request.headerFields[.accept] == "application/json")
+	}
+
+	@Test(
+		"discoverAuthorizationServer resolves a relative issuer against its base and matches the absolute issuer"
+	)
+	func discoverAuthorizationServerRelativeIssuer() async throws {
+		let base = try #require(URL(string: "https://as.example.com/"))
+		let issuer = try #require(URL(string: "tenant1", relativeTo: base))
+		let expected = try #require(
+			URL(
+				string:
+					"https://as.example.com/.well-known/oauth-authorization-server/tenant1"
+			)
+		)
+		let mock = await MockHTTPFetcher()
+			.on(expected, method: .get)
+			.enqueue(
+				.success(
+					.ok(
+						Self.authServerBody(
+							issuer: "https://as.example.com/tenant1"))))
+
+		let metadata = try await OAuth.discoverAuthorizationServer(
+			issuer: issuer, fetcher: mock)
+
+		#expect(metadata.issuer == "https://as.example.com/tenant1")
+		#expect(await mock.requests(for: expected).count == 1)
+	}
+
+	@Test(
+		"discoverProtectedResource resolves a relative resource against its base and matches the absolute resource"
+	)
+	func discoverProtectedResourceRelativeResource() async throws {
+		let base = try #require(URL(string: "https://rs.example.com/"))
+		let resource = try #require(URL(string: "tenant1", relativeTo: base))
+		let expected = try #require(
+			URL(
+				string:
+					"https://rs.example.com/.well-known/oauth-protected-resource/tenant1"
+			)
+		)
+		let mock = await MockHTTPFetcher()
+			.on(expected, method: .get)
+			.enqueue(.success(.ok(#"{"resource":"https://rs.example.com/tenant1"}"#)))
+
+		let metadata = try await OAuth.discoverProtectedResource(
+			resource: resource, fetcher: mock)
+
+		#expect(metadata.resource == "https://rs.example.com/tenant1")
+		#expect(await mock.requests(for: expected).count == 1)
+	}
+
+	@Test(
+		"discoverAuthorizationServer requests an uppercase-scheme https issuer and accepts metadata echoing it"
+	)
+	func discoverAuthorizationServerUppercaseScheme() async throws {
+		let issuer = try #require(URL(string: "HTTPS://as.example.com/tenant1"))
+		let expected = try #require(
+			URL(
+				string:
+					"HTTPS://as.example.com/.well-known/oauth-authorization-server/tenant1"
+			)
+		)
+		let mock = await MockHTTPFetcher()
+			.on(expected, method: .get)
+			.enqueue(
+				.success(
+					.ok(
+						Self.authServerBody(
+							issuer: "HTTPS://as.example.com/tenant1"))))
+
+		let metadata = try await OAuth.discoverAuthorizationServer(
+			issuer: issuer, fetcher: mock)
+
+		#expect(metadata.issuer == "HTTPS://as.example.com/tenant1")
+		#expect(await mock.requests(for: expected).count == 1)
+	}
+
+	@Test(
+		"discoverAuthorizationServer rejects metadata whose issuer differs from an uppercase-scheme issuer only in scheme case"
+	)
+	func discoverAuthorizationServerUppercaseSchemeComparesExactly() async throws {
+		let issuer = try #require(URL(string: "HTTPS://as.example.com/tenant1"))
+		let expected = try #require(
+			URL(
+				string:
+					"HTTPS://as.example.com/.well-known/oauth-authorization-server/tenant1"
+			)
+		)
+		let mock = await MockHTTPFetcher()
+			.on(expected, method: .get)
+			.enqueue(
+				.success(
+					.ok(
+						Self.authServerBody(
+							issuer: "https://as.example.com/tenant1"))))
+
+		do {
+			_ = try await OAuth.discoverAuthorizationServer(
+				issuer: issuer, fetcher: mock)
+			Issue.record("expected a throw")
+		} catch OAuth.Errors.discoveredIssuerMismatch(let actual, let wanted) {
+			#expect(actual == "https://as.example.com/tenant1")
+			#expect(wanted == "HTTPS://as.example.com/tenant1")
+		}
+	}
+
+	@Test(
+		"discoverProtectedResource rejects metadata whose resource differs from an uppercase-scheme resource only in scheme case"
+	)
+	func discoverProtectedResourceUppercaseSchemeComparesExactly() async throws {
+		let resource = try #require(URL(string: "HTTPS://rs.example.com/tenant1"))
+		let expected = try #require(
+			URL(
+				string:
+					"HTTPS://rs.example.com/.well-known/oauth-protected-resource/tenant1"
+			)
+		)
+		let mock = await MockHTTPFetcher()
+			.on(expected, method: .get)
+			.enqueue(.success(.ok(#"{"resource":"https://rs.example.com/tenant1"}"#)))
+
+		do {
+			_ = try await OAuth.discoverProtectedResource(
+				resource: resource, fetcher: mock)
+			Issue.record("expected a throw")
+		} catch OAuth.Errors.discoveredResourceMismatch(let actual, let wanted) {
+			#expect(actual == "https://rs.example.com/tenant1")
+			#expect(wanted == "HTTPS://rs.example.com/tenant1")
+		}
+	}
+
 	@Test("discoveryRequest refuses a non-https issuer")
 	func authorizationServerMetadataInsecureScheme() async throws {
 		let issuer = try #require(URL(string: "http://as.example.com"))
