@@ -1,13 +1,13 @@
 {
-  "originHash" : "34861d02320959b603ee868596c026fe76a7753a98222816455d9c1ce2bda654",
+  "originHash" : "30c41c62439da8a1be09abb4e93a0cd889441fd54c36d90f699e506ba8fe670e",
   "pins" : [
     {
       "identity" : "germconvenience",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/germ-network/GermConvenience.git",
       "state" : {
-        "branch" : "add-always-responder-to-mockhttpfetcher",
-        "revision" : "5f76ef80903dd0d5c804ffe9f48dd5427fced3cf"
+        "revision" : "c403d9aaeb0a95c41f72db58e7375c8d13627873",
+        "version" : "0.16.0"
       }
     },
     {
