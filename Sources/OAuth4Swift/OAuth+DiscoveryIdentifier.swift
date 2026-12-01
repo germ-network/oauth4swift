@@ -26,7 +26,8 @@ extension OAuth {
 	/// at. RFC 8414 §3.3, RFC 9728 §3.3 and OpenID Connect Discovery 1.0 §4.3
 	/// require the discovered `issuer`/`resource` to be *identical* to the
 	/// identifier the discovery URL was built from, so only the path and query
-	/// are touched; the scheme and authority are kept exactly as given.
+	/// are touched; the scheme and authority are kept exactly as given, after
+	/// resolving a relative URL against its base.
 	struct DiscoveryIdentifier: Sendable {
 		/// The metadata document to discover for the identifier.
 		enum Metadata: Sendable {
@@ -40,12 +41,13 @@ extension OAuth {
 
 		/// Throws `missingScheme`/`missingHost` if either is absent,
 		/// `insecureScheme` for anything but https, and `invalidResourceIdentifier`
-		/// for userinfo, a fragment, or a query on an issuer (RFC 8414 §2; RFC 9728
-		/// §3.1 allows a query on a resource).
+		/// for a fragment (RFC 8414 §2, RFC 9728 §1.2), a query on an issuer (RFC 8414
+		/// §2; RFC 9728 §1.2 allows one on a resource), or userinfo, which this
+		/// library rejects although neither RFC mentions it.
 		init(_ url: URL, for metadata: Metadata) throws {
 			guard
 				var components = URLComponents(
-					url: url, resolvingAgainstBaseURL: false),
+					url: url.absoluteURL, resolvingAgainstBaseURL: false),
 				let scheme = components.scheme, !scheme.isEmpty
 			else {
 				throw OAuth.Errors.missingScheme
@@ -53,7 +55,7 @@ extension OAuth {
 			guard components.host?.isEmpty == false else {
 				throw OAuth.Errors.missingHost
 			}
-			guard scheme == "https" else {
+			guard scheme.lowercased() == "https" else {
 				throw OAuth.Errors.insecureScheme
 			}
 			guard
@@ -75,7 +77,7 @@ extension OAuth {
 				guard components.percentEncodedQuery == nil else {
 					throw OAuth.Errors.invalidResourceIdentifier
 				}
-				// RFC 8414 §3.1, OpenID Connect Discovery 1.0 §4: any terminating slash
+				// RFC 8414 §3.1, OpenID Connect Discovery 1.0 §4.1: any terminating slash
 				let trimmed = path.hasSuffix("/") ? String(path.dropLast()) : path
 				components.percentEncodedPath =
 					switch algorithm {

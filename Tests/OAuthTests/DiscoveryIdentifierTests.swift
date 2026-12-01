@@ -10,6 +10,8 @@ struct DiscoveryIdentifierTests {
 		let source: String
 		let metadata: OAuth.DiscoveryIdentifier.Metadata
 		let expectedURL: String
+		/// Resolves `source` as a relative reference against this URL.
+		var base: String? = nil
 	}
 
 	static let buildCases: [BuildCase] = [
@@ -139,6 +141,45 @@ struct DiscoveryIdentifierTests {
 			metadata: .authorizationServer(.oidc),
 			expectedURL: "https://issuer.example.com/.well-known/openid-configuration"
 		),
+		.init(
+			testDescription: "resource: an uppercase https scheme is accepted and kept",
+			source: "HTTPS://rs.example.com/tenant1",
+			metadata: .protectedResource,
+			expectedURL:
+				"HTTPS://rs.example.com/.well-known/oauth-protected-resource/tenant1"
+		),
+		.init(
+			testDescription: "issuer: a mixed-case https scheme is accepted and kept",
+			source: "Https://as.example.com/tenant1",
+			metadata: .authorizationServer(.oauth2),
+			expectedURL:
+				"Https://as.example.com/.well-known/oauth-authorization-server/tenant1"
+		),
+		.init(
+			testDescription: "issuer: a relative reference resolves against its base",
+			source: "tenant1",
+			metadata: .authorizationServer(.oauth2),
+			expectedURL:
+				"https://as.example.com/.well-known/oauth-authorization-server/tenant1",
+			base: "https://as.example.com/"
+		),
+		.init(
+			testDescription:
+				"issuer: a network-path reference resolves against its base",
+			source: "//other.example.com/tenant1",
+			metadata: .authorizationServer(.oauth2),
+			expectedURL:
+				"https://other.example.com/.well-known/oauth-authorization-server/tenant1",
+			base: "https://as.example.com/"
+		),
+		.init(
+			testDescription: "resource: a relative reference resolves against its base",
+			source: "tenant1/",
+			metadata: .protectedResource,
+			expectedURL:
+				"https://rs.example.com/.well-known/oauth-protected-resource/tenant1/",
+			base: "https://rs.example.com/"
+		),
 	]
 
 	@Test(
@@ -146,7 +187,8 @@ struct DiscoveryIdentifierTests {
 		arguments: buildCases
 	)
 	func buildsDiscoveryRequest(_ testCase: BuildCase) throws {
-		let source = try #require(URL(string: testCase.source))
+		let base = try testCase.base.map { try #require(URL(string: $0)) }
+		let source = try #require(URL(string: testCase.source, relativeTo: base))
 		let identifier = try OAuth.DiscoveryIdentifier(source, for: testCase.metadata)
 		#expect(identifier.discoveryURL.absoluteString == testCase.expectedURL)
 	}
@@ -154,12 +196,14 @@ struct DiscoveryIdentifierTests {
 	enum ExpectedRejection: Sendable {
 		case missingScheme
 		case missingHost
+		case insecureScheme
 		case invalidResourceIdentifier
 
 		func matches(_ error: OAuth.Errors) -> Bool {
 			switch (self, error) {
 			case (.missingScheme, .missingScheme),
 				(.missingHost, .missingHost),
+				(.insecureScheme, .insecureScheme),
 				(.invalidResourceIdentifier, .invalidResourceIdentifier):
 				true
 			default:
@@ -211,6 +255,18 @@ struct DiscoveryIdentifierTests {
 			source: "https://as.example.com/tenant1#frag",
 			metadata: .authorizationServer(.oauth2),
 			expected: .invalidResourceIdentifier
+		),
+		.init(
+			testDescription: "http scheme",
+			source: "http://rs.example.com/tenant1",
+			metadata: .protectedResource,
+			expected: .insecureScheme
+		),
+		.init(
+			testDescription: "uppercase http scheme",
+			source: "HTTP://as.example.com/tenant1",
+			metadata: .authorizationServer(.oauth2),
+			expected: .insecureScheme
 		),
 		.init(
 			testDescription: "userinfo",

@@ -48,10 +48,10 @@ extension OAuth {
 			case .invalidRequest: "Invalid request"
 			case .invalidResponse: "Invalid response"
 			case .stateTokenMismatch(
-				let expected,
-				let got
+				let got,
+				let expected
 			): "State token did not match, expected \(expected), got \(got)"
-			case .issuingServerMismatch(let expected, let got):
+			case .issuingServerMismatch(let got, let expected):
 				"Issuing server did not match, expected \(expected), got \(got)"
 			case .discoveredIssuerMismatch(let actual, let expected):
 				"Discovered issuer did not match the requested identifier, expected \(expected), got \(actual)"
