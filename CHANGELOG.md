@@ -1,5 +1,11 @@
 # @germ-network/oauth4swift
 
+## 0.10.1
+
+### Patch Changes
+
+- [#91](https://github.com/germ-network/oauth4swift/pull/91) [`ad4e301`](https://github.com/germ-network/oauth4swift/commit/ad4e3017b91957c337d0cb192189cb479b0c6f62) Thanks [@germ-mark-llm](https://github.com/germ-mark-llm)! - Fix `authResponse(for:)` returning a failed response after a token refresh. When a 401 led to a refresh and the retried request failed too, that response was returned as if it had succeeded; it is now thrown as `OAuth.Errors.httpResponse`, as a failure on the first request already was. This includes a second 401.
+
 ## 0.10.0
 
 ### Minor Changes
