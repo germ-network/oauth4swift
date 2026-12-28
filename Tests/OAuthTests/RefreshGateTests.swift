@@ -109,7 +109,7 @@ private struct AlwaysValidRefreshOptions: OAuth.TokenRefreshOptions {
 //terminates the session, a throw preserves the previous state. Rethrows where
 //the production adopter swallows the error and returns the old token - the
 //preserve/terminate signal is the same, the throw is just observable here
-private actor GateTestSession: OAuth.SessionCapabilities {
+actor GateTestSession: OAuth.SessionCapabilities {
 	nonisolated let clientId = "test-client"
 	nonisolated let tokenEndpointAuthMethod = OAuth.ClientAuth.TokenEndpointMethods.none
 	nonisolated let authFetcher: any HTTPFetcher
