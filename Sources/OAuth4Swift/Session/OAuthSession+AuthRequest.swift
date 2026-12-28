@@ -11,24 +11,25 @@ import GermConvenienceHTTP
 import Logging
 
 extension OAuth.SessionCapabilities {
+	/// Sends an authenticated request and returns its successful (2xx) response.
+	///
+	/// On a 401, refreshes the token and retries once. A final response that isn't
+	/// 2xx, including a second 401, is thrown as `OAuth.Errors.httpResponse`.
 	public func authResponse(
 		for request: BundledHTTPRequest,
 	) async throws -> HTTPDataResponse {
-		let result = try await retryNonceRequest(request: request)
-
-		if result.response.status.kind == .successful {
-			return result
-		}
+		var result = try await retryNonceRequest(request: request)
 
 		// FIXME: This isn't really to spec: 401 doesn't mean "refresh", it just means unauthorized.
-		guard result.response.status.code == 401 else {
-			throw OAuth.Errors.httpResponse(response: result)
+		if result.response.status.code == 401 {
+			let _ = try await refresh()?.value
+			result = try await retryNonceRequest(request: request)
 		}
 
-		//try to refresh the token
-		let _ = try await refresh()?.value
-
-		return try await retryNonceRequest(request: request)
+		guard result.response.status.kind == .successful else {
+			throw OAuth.Errors.httpResponse(response: result)
+		}
+		return result
 	}
 
 	func retryNonceRequest(
